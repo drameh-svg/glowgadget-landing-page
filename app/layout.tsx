@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Averia_Serif_Libre, Hanken_Grotesk } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import { MetaPixel } from "@/app/components/MetaPixel";
 import "./globals.css";
 
@@ -53,6 +54,7 @@ gtag('js', new Date());`,
           Skip to content
         </a>
         {children}
+        <Analytics />
       </body>
     </html>
   );
