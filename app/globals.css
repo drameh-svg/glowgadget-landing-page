@@ -120,6 +120,8 @@ h1, h2, h3, .success-title {
   left: 50%;
   top: 50%;
   padding: 0;
+  transform: translate3d(-50%, -50%, 0);
+  will-change: transform;
   border: 1px solid rgba(200, 204, 212, 0.18);
   border-radius: 18px;
   overflow: hidden;
@@ -176,11 +178,11 @@ h1, h2, h3, .success-title {
 }
 .hero-photo {
   object-fit: cover;
-  object-position: 72% center;
-  animation: hero-drift 1.6s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+  object-position: 78% center;
+  animation: hero-drift 2.4s cubic-bezier(0.22, 0.7, 0.2, 1) both;
 }
 @keyframes hero-drift {
-  from { transform: scale(1.045); }
+  from { transform: scale(1.03); }
   to { transform: none; }
 }
 .hero-shade {
@@ -200,7 +202,7 @@ h1, h2, h3, .success-title {
 .hero-name,
 .hero-sub,
 .hero-actions {
-  animation: rise-in 0.9s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+  animation: rise-in 1.15s cubic-bezier(0.16, 0.84, 0.24, 1) both;
 }
 .hero-copy .eyebrow { animation-delay: 0.05s; }
 .hero-name { animation-delay: 0.14s; }
@@ -312,8 +314,13 @@ h1, h2, h3, .success-title {
   height: min(42vh, 380px);
   margin-top: 18px;
 }
-.stage-photo { object-fit: contain; opacity: 0; transition: opacity 0.55s ease; }
-.stage-photo.show { opacity: 1; }
+.stage-photo {
+  object-fit: contain;
+  opacity: 0;
+  transform: scale(0.965);
+  transform-origin: center;
+  will-change: opacity, transform;
+}
 
 .how { width: min(1240px, calc(100% - 40px)); margin: 0 auto; padding: 40px 0 20px; }
 .step {
@@ -352,7 +359,7 @@ h1, h2, h3, .success-title {
   from { opacity: 0; transform: translateY(22px); }
   to { opacity: 1; transform: none; }
 }
-.reveal-item.show { animation: rise-in 0.85s cubic-bezier(0.22, 0.7, 0.2, 1) both; }
+.reveal-item.show { animation: rise-in 1.05s cubic-bezier(0.16, 0.84, 0.24, 1) both; }
 
 .carry {
   position: relative;
@@ -558,7 +565,7 @@ h1, h2, h3, .success-title {
     width: 100% !important;
     height: 52svh !important;
     object-fit: cover;
-    object-position: 70% center;
+    object-position: right center;
   }
   .hero-shade { display: none; }
   .hero-copy { margin: 22px 20px 36px; width: auto; max-width: none; }

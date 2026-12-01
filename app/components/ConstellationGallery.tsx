@@ -131,8 +131,31 @@ export function ConstellationGallery({
     let toFormation = fromFormation;
     let hovering = false;
 
+    let rect = root.getBoundingClientRect();
+    let card = 0;
+    const sizeCards = () => {
+      const next = Math.max(76, Math.min(128, rect.width * 0.095));
+      if (next === card) return;
+      card = next;
+      const height = card * 0.7;
+      cardsRef.current.forEach((node) => {
+        if (!node) return;
+        node.style.width = `${card}px`;
+        node.style.height = `${height}px`;
+      });
+    };
+    const measure = () => {
+      rect = root.getBoundingClientRect();
+      sizeCards();
+    };
+    const resize = new ResizeObserver(measure);
+    resize.observe(root);
+    measure();
+
+    let running = false;
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      if (!running) return;
+      const dt = Math.min(0.032, (now - last) / 1000);
       last = now;
       if (!reduce && openRef.current === null && !hovering) elapsed += dt;
       if (!reduce && openRef.current === null && blend < 1) blend = Math.min(1, blend + dt / 1.15);
@@ -145,11 +168,11 @@ export function ConstellationGallery({
         setFormationName(toFormation);
       }
 
-      const rect = root.getBoundingClientRect();
-      const card = Math.max(76, Math.min(128, rect.width * 0.095));
       const ease = blend * blend * (3 - 2 * blend);
       const gather = Math.sin(Math.min(blend, 1) * Math.PI);
       const time = reduce ? 0.4 : elapsed;
+      const spanX = rect.width * 0.4;
+      const spanY = rect.height * 0.42;
 
       cardsRef.current.forEach((node, index) => {
         if (!node) return;
@@ -157,18 +180,32 @@ export function ConstellationGallery({
         const to = place(toFormation, index, count, time, spin, rings);
         const point = mix(from, to, ease, blend < 1 ? gather : 0);
         const depth = 0.82 + (point.z + 1) * 0.22;
-        const x = point.x * rect.width * 0.4;
-        const y = point.y * rect.height * 0.42;
-        node.style.width = `${card}px`;
-        node.style.height = `${card * 0.7}px`;
         node.style.zIndex = String(6 + Math.round((point.z + 1) * 4));
-        node.style.opacity = "1";
-        node.style.transform = `translate(-50%, -50%) translate3d(${x}px, ${y}px, 0) scale(${depth}) rotate(${point.rot}rad)`;
+        node.style.transform = `translate(-50%, -50%) translate3d(${point.x * spanX}px, ${point.y * spanY}px, 0) scale(${depth}) rotate(${point.rot}rad)`;
       });
-      frame = requestAnimationFrame(tick);
+      frame = running ? requestAnimationFrame(tick) : 0;
     };
 
-    frame = requestAnimationFrame(tick);
+    const visibility = new IntersectionObserver(([entry]) => {
+      running = entry.isIntersecting && !reduce;
+      if (running) {
+        last = performance.now();
+        measure();
+        if (!frame) frame = requestAnimationFrame(tick);
+      } else if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    });
+    visibility.observe(root);
+    if (reduce) {
+      measure();
+      running = true;
+      tick(performance.now());
+      running = false;
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
     const stage = root.querySelector(".constellation-stage");
     const onOver = (event: Event) => {
       hovering = (event.target as HTMLElement).closest(".constellation-card") !== null;
@@ -176,7 +213,10 @@ export function ConstellationGallery({
     stage?.addEventListener("pointerover", onOver);
     stage?.addEventListener("pointerout", onOver);
     return () => {
+      running = false;
       cancelAnimationFrame(frame);
+      resize.disconnect();
+      visibility.disconnect();
       stage?.removeEventListener("pointerover", onOver);
       stage?.removeEventListener("pointerout", onOver);
     };
