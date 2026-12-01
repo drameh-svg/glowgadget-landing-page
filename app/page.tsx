@@ -1,9 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ConstellationGallery } from "@/app/components/ConstellationGallery";
-import HoloMosaic from "@/app/components/HoloMosaic";
 import TechText from "@/app/components/TechText";
 import { ReleaseForm } from "@/app/components/ReleaseForm";
 import { Reveal } from "@/app/components/Reveal";
@@ -73,22 +72,85 @@ const steps = [
   },
 ] as const;
 
+function stageWeight(progress: number, center: number) {
+  const amount = Math.max(0, 1 - Math.abs(progress - center) / 0.42);
+  return amount * amount * (3 - 2 * amount);
+}
+
 function CompatibleSection() {
-  const [stage, setStage] = useState(0);
+  const photosRef = useRef<(HTMLImageElement | null)[]>([]);
+  const tabsRef = useRef<(HTMLLIElement | null)[]>([]);
+  const activeRef = useRef(0);
 
   useEffect(() => {
     const section = document.getElementById("inside");
     if (!section) return;
-    const onScroll = () => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let target = 0;
+    let shown = 0;
+    let frame = 0;
+    let running = false;
+
+    const paint = (progress: number) => {
+      const weights = [0.12, 0.5, 0.88].map((center) => stageWeight(progress, center));
+      const total = weights.reduce((sum, weight) => sum + weight, 0) || 1;
+      let best = 0;
+      weights.forEach((weight, index) => {
+        const opacity = weight / total;
+        if (weight > weights[best]) best = index;
+        const photo = photosRef.current[index];
+        if (!photo) return;
+        photo.style.opacity = String(opacity);
+        photo.style.transform = `scale(${0.965 + opacity * 0.035})`;
+      });
+      if (best !== activeRef.current) {
+        tabsRef.current[activeRef.current]?.classList.remove("on");
+        tabsRef.current[best]?.classList.add("on");
+        photosRef.current.forEach((photo, index) => {
+          photo?.setAttribute("alt", index === best ? connectors[index].alt : "");
+        });
+        activeRef.current = best;
+      }
+    };
+
+    const read = () => {
       const rect = section.getBoundingClientRect();
       const total = section.offsetHeight - window.innerHeight;
       const passed = Math.min(Math.max(-rect.top, 0), Math.max(total, 1));
-      const progress = total > 0 ? passed / total : 0;
-      setStage(progress < 0.34 ? 0 : progress < 0.67 ? 1 : 2);
+      target = total > 0 ? passed / total : 0;
     };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+
+    const tick = () => {
+      if (!running) return;
+      read();
+      if (reduce) {
+        shown = target;
+      } else {
+        shown += (target - shown) * 0.14;
+        if (Math.abs(target - shown) < 0.0015) shown = target;
+      }
+      paint(shown);
+      frame = requestAnimationFrame(tick);
+    };
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        running = entry.isIntersecting;
+        if (running && !frame) frame = requestAnimationFrame(tick);
+        if (!running && frame) {
+          cancelAnimationFrame(frame);
+          frame = 0;
+        }
+      },
+      { rootMargin: "40% 0px" },
+    );
+    observer.observe(section);
+    read();
+    paint(0);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, []);
 
   return (
@@ -99,7 +161,7 @@ function CompatibleSection() {
         </Reveal>
         <ol className="stage-tabs">
           {connectors.map((item, index) => (
-            <li key={item.name} className={index === stage ? "on" : undefined}>
+            <li key={item.name} ref={(node) => { tabsRef.current[index] = node; }} className={index === 0 ? "on" : undefined}>
               {item.name}
             </li>
           ))}
@@ -108,11 +170,13 @@ function CompatibleSection() {
           {connectors.map((item, index) => (
             <Image
               key={item.src}
+              ref={(node) => { photosRef.current[index] = node; }}
               src={item.src}
-              alt={index === stage ? item.alt : ""}
+              alt={index === 0 ? item.alt : ""}
               fill
               sizes="(max-width: 800px) 100vw, 900px"
-              className={index === stage ? "stage-photo show" : "stage-photo"}
+              className="stage-photo"
+              style={{ opacity: index === 0 ? 1 : 0 }}
             />
           ))}
         </div>
@@ -124,27 +188,6 @@ function CompatibleSection() {
 function CarrySection() {
   return (
     <section className="carry" id="carry" aria-labelledby="carry-title">
-      <div className="carry-holo" aria-hidden="true">
-        <HoloMosaic
-          color="#060608"
-          metalColor="#e8ebf1"
-          spectrum="full"
-          tileSize={1}
-          gap={0.08}
-          scatter={0.3}
-          tilt={0.35}
-          saturation={0.1}
-          intensity={1.25}
-          ripple={0.6}
-          glitter={0.85}
-          sheen={0.8}
-          grain={0.08}
-          speed={0.5}
-          intro
-          mouseInteraction
-          flipOnClick
-        />
-      </div>
       <div className="carry-inner">
       <Reveal>
         <div className="carry-copy">
@@ -250,8 +293,8 @@ export default function HomePage() {
         <section className="hero" id="top">
           <Image
             className="hero-photo"
-            src="/orbit/hero-hand.jpg"
-            alt="A hand holding a phone with Orbit plugged in and a Photos Added confirmation"
+            src="/orbit/hero-charm.jpg"
+            alt="Orbit, a brushed-silver bag charm"
             fill
             priority
             unoptimized
